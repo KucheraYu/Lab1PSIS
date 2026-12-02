@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <title>Лабораторна робота №3 — Каталог із БД</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 16px; background: #f6f8f6; }
+    .filters button { margin-right: 8px; padding: 6px 14px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; background: #fff; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    th { background: #e8f0e8; }
+    #status { color: #2e6b3e; font-weight: bold; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Дані з бази даних PostgreSQL</h1>
+  <div id="status">Перевірка з'єднання з API...</div>
+
+  <div class="filters">
+    <button onclick="loadItems('Усі')">Усі</button>
+    <button onclick="loadItems('Геометрія')">Геометрія</button>
+    <button onclick="loadItems('Логіка')">Логіка</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Категорія</th>
+        <th>Назва</th>
+        <th>Опис</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    async function checkHealth() {
+      try {
+        const res = await fetch('/api/health');
+        const data = await res.json();
+        document.getElementById('status').textContent = `API працює (v${data.version})`;
+      } catch {
+        document.getElementById('status').textContent = 'API недоступне';
+      }
+    }
+
+    async function loadItems(category = 'Усі') {
+      const url = `/api/items?category=${encodeURIComponent(category)}`;
+      const res = await fetch(url);
+      const items = await res.json();
+      const tbody = document.getElementById('rows');
+      tbody.innerHTML = items.map(row => `
+        <tr>
+          <td>${row.id}</td>
+          <td>${row.category}</td>
+          <td>${row.title}</td>
+          <td>${row.description}</td>
+        </tr>
+      `).join('');
+    }
+
+    checkHealth();
+    loadItems();
+  </script>
+</body>
+</html>
