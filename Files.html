@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Перетягування файлів</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; }
+        body {
+            font-family: 'Comic Sans MS', 'Arial', sans-serif;
+            background: linear-gradient(135deg, #e0f7fa 0%, #fff9c4 100%);
+            margin: 0; padding: 15px; min-height: 100vh;
+            text-align: center; color: #2c3e50; overflow-x: hidden;
+        }
+
+        /* ===== Верхня панель ===== */
+        .top-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            background: white; padding: 12px 25px; border-radius: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            max-width: 1180px; margin: 0 auto 20px auto;
+            border: 3px solid #81d4fa; flex-wrap: wrap; gap: 10px;
+        }
+        .level-badges { display: flex; gap: 12px; flex-wrap: wrap; }
+        .badge {
+            padding: 8px 18px; border-radius: 15px; font-weight: bold; font-size: 16px;
+            background: #eceff1; color: #90a4ae; border: 2px solid #cfd8dc; transition: 0.3s;
+        }
+        .badge.active {
+            background: #ffca28; color: #bf360c; border-color: #ffb300;
+            transform: scale(1.05); box-shadow: 0 3px 8px rgba(255, 179, 0, 0.3);
+        }
+        .badge.done { background: #a5d6a7; color: #1b5e20; border-color: #66bb6a; }
+        .top-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .score-box {
+            font-size: 20px; font-weight: bold; color: #0277bd;
+            background: #e1f5fe; padding: 8px 20px; border-radius: 15px;
+        }
+        .home-link {
+            text-decoration: none; background: #78909c; color: white; font-weight: bold;
+            font-size: 15px; padding: 9px 16px; border-radius: 14px; transition: 0.2s;
+        }
+        .home-link:hover { background: #546e7a; transform: scale(1.04); }
+
+        /* ===== Контейнер раунду ===== */
+        .level-container {
+            display: none; max-width: 1180px; margin: 0 auto;
+            background: rgba(255, 255, 255, 0.94); border-radius: 25px; padding: 25px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1); border: 4px solid #4fc3f7; min-height: 540px;
+        }
+        .level-container.active { display: block; animation: fadeIn 0.4s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        h1 { margin: 0 0 8px 0; font-size: 26px; color: #01579b; }
+        .instruction {
+            font-size: 18px; color: #d84315; background: #fff3e0; display: inline-block;
+            padding: 10px 22px; border-radius: 15px; border: 2px dashed #ffb74d;
+            margin-bottom: 12px; font-weight: bold;
+        }
+        .hint-banner {
+            min-height: 30px; font-size: 18px; font-weight: bold; color: #6a1b9a;
+            margin-bottom: 14px; transition: 0.2s;
+        }
+        .star-top-row {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 10px; flex-wrap: wrap; gap: 10px;
+        }
+        .restore-folders-btn {
+            background: #ab47bc; color: white; border: none; border-radius: 12px; padding: 8px 16px;
+            font-family: inherit; font-size: 15px; font-weight: bold; cursor: pointer;
+            box-shadow: 0 3px 8px rgba(171, 71, 188, 0.3); transition: 0.2s;
+        }
+        .restore-folders-btn:hover { background: #8e24aa; transform: scale(1.04); }
+
+        /* ===== РАУНД 1: маршрут ===== */
+        .path-panel {
+            background: #f3e5f5; border: 3px solid #ab47bc; border-radius: 18px;
+            padding: 12px 16px; margin-bottom: 15px; box-shadow: 0 4px 10px rgba(171, 71, 188, 0.12);
+        }
+        .path-title { font-size: 17px; font-weight: bold; color: #4a148c; margin-bottom: 8px; }
+        .path-steps { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+        .path-step {
+            background: white; border: 2px solid #ce93d8; border-radius: 12px; padding: 6px 12px;
+            font-size: 16px; font-weight: bold; color: #6a1b9a; display: flex; align-items: center; gap: 6px; transition: 0.3s;
+        }
+        .path-step.done { background: #c8e6c9; border-color: #4caf50; color: #1b5e20; }
+        .path-step.current {
+            background: #fff59d; border: 3px solid #f57f17; color: #bf360c;
+            transform: scale(1.06); box-shadow: 0 3px 10px rgba(245, 127, 23, 0.3);
+        }
+        .path-step-icon { display: inline-flex; align-items: center; justify-content: center; font-size: 19px; line-height: 1; }
+        .path-arrow { font-size: 18px; color: #8e24aa; font-weight: bold; }
+
+        .explorer-window {
+            background: #ffffff; border: 3px solid #90caf9; border-radius: 18px; overflow: hidden;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.04);
+        }
+        .explorer-header {
+            background: #e3f2fd; padding: 10px 20px; border-bottom: 2px solid #bbdefb;
+            display: flex; justify-content: space-between; align-items: center;
+            font-weight: bold; color: #0d47a1; font-size: 17px;
+        }
+        .folders-grid {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px;
+            padding: 18px; min-height: 310px; align-content: start;
+        }
+
+        /* ===== Спільні картки папок/файлів ===== */
+        .folder-item {
+            background: #fafafa; border: 2px solid #e0e0e0; border-radius: 14px; padding: 12px 8px;
+            cursor: pointer; display: flex; flex-direction: column; align-items: center;
+            justify-content: center; transition: 0.15s; min-height: 100px;
+        }
+        .folder-item:hover { background: #f0f8ff; border-color: #64b5f6; }
+        .folder-item.selected { background: #bbdefb; border-color: #1976d2; box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.25); }
+        .folder-item.drop-target { background: #e8f5e9; border: 3px dashed #2e7d32; transform: scale(1.05); }
+        .folder-item.wrong-pick { background: #ffebee; border-color: #ef5350; animation: shake 0.4s; }
+        .folder-item[draggable="true"] { cursor: grab; }
+        .folder-item[draggable="true"]:active { cursor: grabbing; }
+        .folder-icon {
+            font-size: 42px; line-height: 1.1; margin-bottom: 6px; display: flex;
+            align-items: center; justify-content: center; min-height: 46px; pointer-events: none;
+        }
+        .folder-name { font-size: 15px; font-weight: bold; color: #263238; word-break: break-word; pointer-events: none; }
+
+        /* ===== РАУНДИ 2 і 3: два вікна ===== */
+        .dual-routes-container { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 14px; }
+        .route-card { background: #f3e5f5; border: 3px solid #ab47bc; border-radius: 16px; padding: 10px 14px; text-align: center; }
+        .route-card.dest-card { background: #e8f5e9; border-color: #66bb6a; }
+        .route-card-title { font-size: 16px; font-weight: bold; color: #4a148c; margin-bottom: 8px; }
+        .route-card.dest-card .route-card-title { color: #1b5e20; }
+        .route-card .path-steps { gap: 5px; }
+        .route-card .path-step { padding: 3px 8px; font-size: 13px; border-radius: 10px; gap: 4px; }
+        .route-card .path-step.current { transform: none; border-width: 2px; }
+        .route-card .path-step-icon { font-size: 15px; }
+        .route-card .path-arrow { font-size: 14px; }
+
+        .dual-windows { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 18px; align-items: start; }
+        .dual-explorer {
+            background: #ffffff; border: 3px solid #90caf9; border-radius: 18px; overflow: hidden;
+            display: flex; flex-direction: column; box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+            transition: border-color 0.2s, background-color 0.2s; min-height: 380px;
+        }
+        .dual-explorer.drag-over { border-color: #43a047; background-color: #f1f8e9; }
+        .dual-header {
+            background: #e3f2fd; padding: 10px 14px; border-bottom: 2px solid #bbdefb;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .root-back-btn {
+            background: #ffca28; color: #bf360c; border: 2px solid #ffb300; border-radius: 10px;
+            padding: 6px 14px; font-family: inherit; font-size: 14px; font-weight: bold;
+            cursor: pointer; transition: 0.2s; white-space: nowrap;
+        }
+        .root-back-btn:hover:not(:disabled) { background: #ffc107; transform: scale(1.04); }
+        .root-back-btn:disabled { background: #cfd8dc; color: #78909c; border-color: #b0bec5; cursor: default; }
+        .breadcrumb-bar {
+            background: white; border: 2px solid #90caf9; border-radius: 10px; padding: 6px 10px;
+            font-size: 14px; font-weight: bold; color: #0d47a1; flex: 1; text-align: left;
+            overflow-x: auto; white-space: nowrap;
+        }
+        .dual-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 16px;
+            align-content: start; overflow-y: auto; max-height: 440px;
+        }
+        .dual-grid .folder-icon { font-size: 40px; min-height: 44px; }
+        .dual-grid .folder-name { font-size: 14px; }
+
+        .star-actions { display: flex; justify-content: center; gap: 15px; flex-wrap: wrap; }
+        .check-star-btn {
+            padding: 14px 40px; font-size: 20px; background: #43a047; color: white; border: none;
+            border-radius: 16px; cursor: pointer; font-weight: bold; font-family: inherit;
+            box-shadow: 0 4px 12px rgba(67, 160, 71, 0.35); transition: 0.2s;
+        }
+        .check-star-btn:hover { background: #2e7d32; transform: scale(1.04); }
+
+        @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 75% { transform: translateX(-8px); } }
+        @keyframes pop { 0% { transform: scale(0.5); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+        .pop-anim { animation: pop 0.35s ease; }
+
+        /* ===== Модальне вікно ===== */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.65); justify-content: center; align-items: center; z-index: 1000;
+        }
+        .modal-content {
+            background: white; padding: 35px; border-radius: 25px; text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3); border: 6px solid #ffca28;
+            max-width: 540px; width: 90%; animation: pop 0.4s ease;
+        }
+        .modal-content h2 { font-size: 30px; color: #2e7d32; margin: 0 0 15px 0; }
+        .modal-subtext { font-size: 19px; color: #37474f; margin-bottom: 15px; font-weight: bold; }
+        .timer-box { margin: 15px 0 25px 0; }
+        .timer-text { font-size: 19px; font-weight: bold; color: #ef6c00; margin-bottom: 8px; }
+        .timer-bar-bg { width: 100%; height: 20px; background: #eceff1; border-radius: 12px; overflow: hidden; border: 2px solid #cfd8dc; }
+        .timer-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ffca28, #66bb6a); border-radius: 10px; transition: width 1s linear; }
+        .next-btn {
+            padding: 14px 35px; font-size: 20px; background: #ff7043; color: white; border: none;
+            border-radius: 15px; cursor: pointer; font-weight: bold; font-family: inherit;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2); transition: 0.3s;
+        }
+        .next-btn:hover:not(:disabled) { background: #f4511e; transform: scale(1.05); }
+        .next-btn:disabled { background: #b0bec5; color: #eceff1; cursor: not-allowed; transform: none; box-shadow: none; }
+        .close-button {
+          position: fixed; /* кнопка хрестика*/
+          top: 15px;
+          right: 20px;
+          color: #ff3333; 
+          font-size: 32px;
+          text-decoration: none;
+          font-weight: bold;
+          z-index: 1000; 
+          transition: transform 0.2s ease, color 0.2s ease;
+          line-height: 1;
+        }
+
+        .close-button:hover {
+          color: #cc0000; 
+          transform: scale(1.15); 
+        }
+    </style>
+</head>
+<body>
+    <a href="index.html" class="close-button">✖</a>
+    <!-- Верхня панель -->
+    <div class="top-bar">
+        <div class="level-badges">
+            <div class="badge active" id="badge1">1. Знайди секретний файл 📂</div>
+            <div class="badge" id="badge2">2. Перенеси файл 🚀</div>
+            <div class="badge" id="badge3">3. Сортування файлів 🗂️</div>
+        </div>
+        <div class="top-right">
+            <div class="score-box" id="progressText">Маршрут: 1 / 2</div>
+        </div>
+    </div>
+
+    <!-- ================= РАУНД 1: Знайди секретний файл ================= -->
+    <div class="level-container active" id="round1">
+        <h1>Раунд 1: Знайди секретний файл! 📂</h1>
+        <div class="instruction">Дивись на маршрут угорі та відкривай потрібні об'єкти <b>ПОДВІЙНИМ КЛІКОМ</b> (клацни двічі швидко)!</div>
+
+        <div class="path-panel">
+            <div class="path-title" id="roundTitle1">Маршрут пошуку (Завдання 1 з 2):</div>
+            <div class="path-steps" id="pathSteps"></div>
+        </div>
+
+        <div class="hint-banner" id="hint1">Знайди перший об'єкт з маршруту та двічі швидко клацни на нього лівою кнопкою миші!</div>
+
+        <div class="explorer-window">
+            <div class="explorer-header">
+                <span id="currentCategoryLabel">📁 Папки</span>
+                <span id="stepCounterLabel">Крок 1 із 6</span>
+            </div>
+            <div class="folders-grid" id="foldersGrid"></div>
+        </div>
+    </div>
+
+    <!-- ================= РАУНД 2: Перенесення між вікнами ================= -->
+    <div class="level-container" id="round2">
+        <div class="star-top-row">
+            <h1 id="r2Title" style="margin: 0; text-align: left;">Раунд 2 (Завдання 1 з 2): Перенеси файл між вікнами! 🚀</h1>
+            <button class="restore-folders-btn" onclick="restoreStarFolders()">🔄 Відновити папки</button>
+        </div>
+        <div class="instruction">Відкривай папки <b>подвійним кліком</b>, знайди потрібний файл у Вікні 1 і <b>перетягни його</b> у цільову папку Вікна 2!</div>
+
+        <div class="dual-routes-container">
+            <div class="route-card">
+                <div class="route-card-title">🔎 Де лежить файл (Вікно 1):</div>
+                <div class="path-steps" id="starSourceRouteSteps"></div>
+            </div>
+            <div class="route-card dest-card">
+                <div class="route-card-title">📥 Куди перенести файл (Вікно 2):</div>
+                <div class="path-steps" id="starDestRouteSteps"></div>
+            </div>
+        </div>
+
+        <div class="hint-banner" id="hintStar">Відкривай рівно 5 папок за маршрутами в обох вікнах та перетягни потрібний файл!</div>
+
+        <div class="dual-windows">
+            <div class="dual-explorer" id="leftExplorer" ondragover="allowWindowDrop(event, 'left')" ondragleave="leaveWindowDrop('left')" ondrop="handleWindowDrop(event, 'left')">
+                <div class="dual-header">
+                    <button class="root-back-btn" id="leftBackBtn" onclick="stepBackWindow('left')">⬅ Назад</button>
+                    <div class="breadcrumb-bar" id="leftBreadcrumb">🏠 Корінь</div>
+                </div>
+                <div class="dual-grid" id="leftGrid"></div>
+            </div>
+            <div class="dual-explorer" id="rightExplorer" ondragover="allowWindowDrop(event, 'right')" ondragleave="leaveWindowDrop('right')" ondrop="handleWindowDrop(event, 'right')">
+                <div class="dual-header">
+                    <button class="root-back-btn" id="rightBackBtn" onclick="stepBackWindow('right')">⬅ Назад</button>
+                    <div class="breadcrumb-bar" id="rightBreadcrumb">🏠 Корінь</div>
+                </div>
+                <div class="dual-grid" id="rightGrid"></div>
+            </div>
+        </div>
+
+        <div class="star-actions">
+            <button class="check-star-btn" onclick="checkStarTask()">Перевірити завдання ✔</button>
+        </div>
+    </div>
+
+    <!-- ================= РАУНД 3: Сортування файлів ================= -->
+    <div class="level-container" id="round3">
+        <div class="star-top-row">
+            <h1 id="r3Title" style="margin: 0; text-align: left;">Раунд 3 (Завдання 1 з 2): Відсортуй файли по папках! 🗂️</h1>
+        </div>
+        <div class="instruction">
+            Перетягни всі документи <b>(.docx)</b> у папку DOCS, а всі картинки <b>(.png)</b> — у папку PNG!
+        </div>
+        <div class="hint-banner" id="hintLvl2">Файли перемішалися! У лівому вікні мають бути лише DOCS, у правому — лише PNG.</div>
+
+        <div class="dual-windows">
+            <div class="dual-explorer" id="leftExplorerLvl2" ondragover="allowDropLvl2(event, 'left')" ondragleave="leaveDropLvl2('left')" ondrop="handleDropLvl2(event, 'left')">
+                <div class="dual-header" style="background:#e8f5e9; border-bottom:2px solid #a5d6a7;">
+                    <div class="breadcrumb-bar" style="border-color:#81c784; color:#2e7d32;">📁 Папка: DOCS (Документи)</div>
+                </div>
+                <div class="dual-grid" id="leftGridLvl2"></div>
+            </div>
+            <div class="dual-explorer" id="rightExplorerLvl2" ondragover="allowDropLvl2(event, 'right')" ondragleave="leaveDropLvl2('right')" ondrop="handleDropLvl2(event, 'right')">
+                <div class="dual-header" style="background:#fff3e0; border-bottom:2px solid #ffcc80;">
+                    <div class="breadcrumb-bar" style="border-color:#ffb74d; color:#e65100;">📁 Папка: PNG (Картинки)</div>
+                </div>
+                <div class="dual-grid" id="rightGridLvl2"></div>
+            </div>
+        </div>
+
+        <div class="star-actions">
+            <button class="check-star-btn" onclick="checkLvl2Task()">Перевірити сортування ✔</button>
+        </div>
+    </div>
+
+    <!-- Спільне модальне вікно -->
+    <div class="modal-overlay" id="modal">
+        <div class="modal-content">
+            <h2 id="modalTitle">Супер! 🎉</h2>
+            <div class="modal-subtext" id="modalSubtext"></div>
+            <div class="timer-box" id="timerBox">
+                <div class="timer-text" id="timerLabel">Зачекай: 5 с...</div>
+                <div class="timer-bar-bg"><div class="timer-bar-fill" id="timerBar"></div></div>
+            </div>
+            <button class="next-btn" id="modalBtn" disabled>Далі ➔</button>
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('contextmenu', e => e.preventDefault());
+
+        /* ================= НАЛАШТУВАННЯ ================= */
+        const R1_TOTAL = 2;      
+        const R2_TOTAL = 2;     
+        const R3_TOTAL = 2;      
+        const ROUTE_DEPTH = 5;   
+
+        let currentRound = 1;  
+
+        /* ================= ДАНІ ================= */
+        const topFolders = [
+            "Сонечко", "Веселка", "Казка", "Школа", "Подорож",
+            "Ліс", "Море", "Космос", "Сад", "Місто",
+            "Гори", "Острів", "Замок", "Лабораторія", "Бібліотека",
+            "Цирк", "Зоопарк", "Ферма", "Пустеля", "Скарбниця"
+        ];
+        const colorFolders = [
+            { name: "Червоний", hex: "#e53935", tab: "#b71c1c" },
+            { name: "Чорний", hex: "#263238", tab: "#11171a" },
+            { name: "Жовтий", hex: "#fdd835", tab: "#f9a825" },
+            { name: "Зелений", hex: "#43a047", tab: "#1b5e20" },
+            { name: "Блакитний", hex: "#29b6f6", tab: "#0288d1" },
+            { name: "Синій", hex: "#1e88e5", tab: "#0d47a1" },
+            { name: "Фіолетовий", hex: "#8e24aa", tab: "#4a148c" },
+            { name: "Рожевий", hex: "#f06292", tab: "#c2185b" },
+            { name: "Коричневий", hex: "#795548", tab: "#4e342e" },
+            { name: "Сірий", hex: "#9e9e9e", tab: "#616161" }
+        ];
+        const numberFolders = Array.from({ length: 20 }, (_, i) => String(i + 1));
+        const animalFolders = [
+            { name: "Кіт", emoji: "🐱" }, { name: "Собака", emoji: "🐶" }, { name: "Заєць", emoji: "🐰" },
+            { name: "Лисиця", emoji: "🦊" }, { name: "Вовк", emoji: "🐺" }, { name: "Ведмідь", emoji: "🐻" },
+            { name: "Їжак", emoji: "🦔" }, { name: "Білка", emoji: "🐿️" }, { name: "Корова", emoji: "🐮" },
+            { name: "Кінь", emoji: "🐴" }, { name: "Свиня", emoji: "🐷" }, { name: "Коза", emoji: "🐐" },
+            { name: "Вівця", emoji: "🐑" }, { name: "Півень", emoji: "🐓" }, { name: "Качка", emoji: "🦆" },
+            { name: "Слон", emoji: "🐘" }, { name: "Жираф", emoji: "🦒" }, { name: "Лев", emoji: "🦁" },
+            { name: "Тигр", emoji: "🐯" }, { name: "Мавпа", emoji: "🐵" }
+        ];
+        const shapeFolders = [
+            { name: "Круг", emoji: "🔴" }, { name: "Квадрат", emoji: "🟦" }, { name: "Трикутник", emoji: "🔺" },
+            { name: "Овал", emoji: "🥚", customSvg: "oval" }, { name: "Ромб", emoji: "🔶" },
+            { name: "Шестикутник", emoji: "⬢", customSvg: "hexagon" }, { name: "Зірка", emoji: "⭐" },
+            { name: "Серце", emoji: "❤️" }, { name: "Півколо", emoji: "🌓", customSvg: "semicircle" }
+        ];
+        const baseFileNames = [
+            "Загадка", "Секрет", "Скарб", "Лист", "Привіт",
+            "Сюрприз", "Панда", "Мапа", "Пригода", "Вірш",
+            "Малюнок", "Історія", "Ключ", "Нагорода", "Завдання",
+            "Таємниця", "Квест", "Казка", "Відгадка", "Щастя"
+        ];
+
+        /* ================= ДОПОМІЖНІ ФУНКЦІЇ ================= */
+        const pickRandom = arr => arr[Math.floor(Math.random() * arr.length)];
+        const shuffleArray = arr => [...arr].sort(() => 0.5 - Math.random());
+
+        function getColoredFolderSVG(hex, tabHex, size = 46) {
+            return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                <path d="M6 14 C6 10.5 8.5 8 12 8 L25 8 L31 15 L52 15 C55.5 15 58 17.5 58 21 L58 50 C58 53.5 55.5 56 52 56 L12 56 C8.5 56 6 53.5 6 50 Z" fill="${tabHex}" />
+                <rect x="6" y="20" width="52" height="36" rx="6" fill="${hex}" stroke="rgba(0,0,0,0.18)" stroke-width="2" /></svg>`;
+        }
+
+        function getShapeIconHTML(item, size = 44) {
+            if (item.customSvg === "oval") {
+                return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="32" rx="27" ry="17" fill="#ab47bc" stroke="#6a1b9a" stroke-width="3"/></svg>`;
+            }
+            if (item.customSvg === "hexagon") {
+                return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><polygon points="32,6 56,19 56,45 32,58 8,45 8,19" fill="#26a69a" stroke="#00695c" stroke-width="3"/></svg>`;
+            }
+            if (item.customSvg === "semicircle") {
+                return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><path d="M 8 46 A 24 24 0 0 1 56 46 Z" fill="#42a5f5" stroke="#1565c0" stroke-width="3"/></svg>`;
+            }
+            return item.emoji;
+        }
+
+        function getItemIconHTML(item, isSmall = false) {
+            const svgSize = isSmall ? 22 : 44;
+            if (item.type === 'color') return getColoredFolderSVG(item.hex, item.tab, svgSize);
+            if (item.type === 'animal') return item.emoji;
+            if (item.type === 'shape') return getShapeIconHTML(item, svgSize);
+            if (item.type === 'file') return item.ext === '.png' ? '🖼️' : '📄';
+            return '📁';
+        }
+
+        // 5 категорій: перша — завжди прості папки, решта — у випадковому порядку
+        function getAllFolderCategories() {
+            return [
+                { title: "📁 Папки верхнього рівня", items: topFolders.map(name => ({ name, type: "folder" })) },
+                { title: "🎨 Кольорові папки", items: colorFolders.map(c => ({ name: c.name, hex: c.hex, tab: c.tab, type: "color" })) },
+                { title: "🔢 Папки з номерами", items: numberFolders.map(n => ({ name: n, type: "folder" })) },
+                { title: "🐾 Тварини", items: animalFolders.map(a => ({ name: a.name, emoji: a.emoji, type: "animal" })) },
+                { title: "📐 Геометричні фігури", items: shapeFolders.map(s => ({ name: s.name, emoji: s.emoji, customSvg: s.customSvg, type: "shape" })) }
+            ];
+        }
+        function getOrderedStages() {
+            const cats = getAllFolderCategories();
+            return [cats[0], ...shuffleArray(cats.slice(1))];
+        }
+
+        /* ================= МОДАЛЬНЕ ВІКНО І ТАЙМЕР ================= */
+        let activeCountdown = null;
+
+        function isModalOpen() { return document.getElementById('modal').style.display === 'flex'; }
+
+        function runFiveSecTimer() {
+            if (activeCountdown) clearInterval(activeCountdown);
+            const btn = document.getElementById('modalBtn');
+            const label = document.getElementById('timerLabel');
+            const bar = document.getElementById('timerBar');
+
+            btn.disabled = true;
+            let secondsLeft = 5;
+            label.style.color = '#ef6c00';
+            label.innerText = `Зачекай: ${secondsLeft} с...`;
+            bar.style.transition = 'none';
+            bar.style.width = '0%';
+            setTimeout(() => { bar.style.transition = 'width 1s linear'; bar.style.width = '20%'; }, 50);
+
+            activeCountdown = setInterval(() => {
+                secondsLeft--;
+                if (secondsLeft > 0) {
+                    label.innerText = `Зачекай: ${secondsLeft} с...`;
+                    bar.style.width = `${(5 - secondsLeft + 1) * 20}%`;
+                } else {
+                    clearInterval(activeCountdown);
+                    activeCountdown = null;
+                    label.innerText = 'Можна переходити далі! 🎉';
+                    label.style.color = '#2e7d32';
+                    bar.style.width = '100%';
+                    btn.disabled = false;
+                }
+            }, 1000);
+        }
+
+        function showModal(title, subtext, btnText, onNext, useTimer = true) {
+            const modal = document.getElementById('modal');
+            const btn = document.getElementById('modalBtn');
+            document.getElementById('modalTitle').innerText = title;
+            document.getElementById('modalSubtext').innerText = subtext;
+            btn.innerText = btnText;
+            btn.onclick = () => {
+                if (btn.disabled) return;
+                modal.style.display = 'none';
+                if (onNext) onNext();
+            };
+            modal.style.display = 'flex';
+            if (useTimer) {
+                document.getElementById('timerBox').style.display = 'block';
+                runFiveSecTimer();
+            } else {
+                if (activeCountdown) { clearInterval(activeCountdown); activeCountdown = null; }
+                document.getElementById('timerBox').style.display = 'none';
+                btn.disabled = false;
+            }
+        }
+
+        function switchRound(n) {
+            ['round1', 'round2', 'round3'].forEach((id, i) => {
+                document.getElementById(id).classList.toggle('active', i + 1 === n);
+            });
+            for (let i = 1; i < n; i++) {
+                const b = document.getElementById('badge' + i);
+                b.classList.remove('active'); b.classList.add('done');
+            }
+            document.getElementById('badge' + n).classList.add('active');
+            currentRound = n;
+        }
+
+        /* ================= РАУНД 1: ЗНАЙДИ СЕКРЕТНИЙ ФАЙЛ ================= */
+        let r1Run = 1;
+        let currentRoute = [];
+        let currentStepIndex = 0;
+
+        function initRound1() {
+            currentRound = 1;
+            r1Run = 1;
+            startNewRoute();
+        }
+
+        function startNewRoute() {
+            currentStepIndex = 0;
+            document.getElementById('progressText').innerText = `Маршрут: ${r1Run} / ${R1_TOTAL}`;
+            document.getElementById('roundTitle1').innerText = `Маршрут пошуку (Завдання ${r1Run} з ${R1_TOTAL}):`;
+
+            const filesList = baseFileNames.map(base => {
+                const ext = Math.random() < 0.5 ? ".docx" : ".png";
+                return { name: base + ext, ext, type: "file" };
+            });
+            const allStages = [...getOrderedStages(), { title: "📄 Файли в папці", items: filesList }];
+
+            currentRoute = allStages.map(stage => ({
+                stageTitle: stage.title,
+                items: shuffleArray(stage.items),
+                target: pickRandom(stage.items)
+            }));
+
+            renderPathBar();
+            renderCurrentStage();
+        }
+
+        function renderPathBar() {
+            const container = document.getElementById('pathSteps');
+            container.innerHTML = '';
+            currentRoute.forEach((step, idx) => {
+                const badge = document.createElement('div');
+                badge.className = 'path-step';
+                if (idx < currentStepIndex) badge.classList.add('done');
+                if (idx === currentStepIndex) badge.classList.add('current');
+                const iconHTML = idx < currentStepIndex ? '✅' : getItemIconHTML(step.target, true);
+                badge.innerHTML = `<span class="path-step-icon">${iconHTML}</span> <span>${step.target.name}</span>`;
+                container.appendChild(badge);
+                if (idx < currentRoute.length - 1) {
+                    const arrow = document.createElement('span');
+                    arrow.className = 'path-arrow';
+                    arrow.innerText = '➔';
+                    container.appendChild(arrow);
+                }
+            });
+        }
+
+        function renderCurrentStage() {
+            const stage = currentRoute[currentStepIndex];
+            document.getElementById('currentCategoryLabel').innerText = stage.stageTitle;
+            document.getElementById('stepCounterLabel').innerText = `Крок ${currentStepIndex + 1} із ${currentRoute.length}`;
+
+            const targetKind = stage.target.type === 'file' ? 'файл' : 'папку';
+            const hintEl = document.getElementById('hint1');
+            hintEl.style.color = '#6a1b9a';
+            hintEl.innerText = `Знайди ${targetKind} «${stage.target.name}» і натисни ДВІЧІ ШВИДКО лівою кнопкою миші!`;
+
+            const grid = document.getElementById('foldersGrid');
+            grid.innerHTML = '';
+
+            stage.items.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'folder-item pop-anim';
+                card.innerHTML = `<div class="folder-icon">${getItemIconHTML(item, false)}</div><div class="folder-name">${item.name}</div>`;
+
+                card.onclick = function () {
+                    document.querySelectorAll('#foldersGrid .folder-item').forEach(el => el.classList.remove('selected'));
+                    card.classList.add('selected');
+                    if (item.name === stage.target.name) {
+                        hintEl.style.color = '#0277bd';
+                        hintEl.innerText = `Виділено «${item.name}»! Тепер клацни ДВІЧІ ШВИДКО, щоб відкрити! 👆👆`;
+                    } else {
+                        hintEl.style.color = '#e65100';
+                        hintEl.innerText = `Ти виділив «${item.name}», але за маршрутом потрібно відкрити «${stage.target.name}»!`;
+                    }
+                };
+
+                card.ondblclick = function () {
+                    if (item.name === stage.target.name) {
+                        currentStepIndex++;
+                        renderPathBar();
+                        if (currentStepIndex < currentRoute.length) renderCurrentStage();
+                        else handleRouteComplete();
+                    } else {
+                        card.classList.add('wrong-pick');
+                        hintEl.style.color = '#d32f2f';
+                        hintEl.innerText = `Ой, це «${item.name}»! Подивись угорі на жовту підказку: шукаємо «${stage.target.name}» 😉`;
+                        setTimeout(() => card.classList.remove('wrong-pick'), 500);
+                    }
+                };
+                grid.appendChild(card);
+            });
+        }
+
+        function handleRouteComplete() {
+            if (r1Run < R1_TOTAL) {
+                showModal(
+                    `Чудово! Маршрут ${r1Run} з ${R1_TOTAL} пройдено! 🎉`,
+                    'Ти знайшов потрібний файл! Перепочинь 5 секунд перед наступним маршрутом.',
+                    `Наступний маршрут (${r1Run + 1} з ${R1_TOTAL}) ➔`,
+                    () => { r1Run++; startNewRoute(); }
+                );
+            } else {
+                showModal(
+                    'Супер! Раунд 1 пройдено 🏆',
+                    'Усі секретні файли знайдено! Далі — перенесення файлів між вікнами.',
+                    'Перейти до раунду 2 ➔',
+                    startRound2
+                );
+            }
+        }
+
+        /* ================= РАУНД 2: ПЕРЕНЕСЕННЯ МІЖ ВІКНАМИ ================= */
+        let r2Run = 1;
+        let starState = null;
+
+        function startRound2() {
+            switchRound(2);
+            r2Run = 1;
+            initStarSubround();
+        }
+
+        function initStarSubround() {
+            document.getElementById('progressText').innerText = `Завдання: ${r2Run} / ${R2_TOTAL}`;
+            document.getElementById('r2Title').innerText = `Раунд 2 (Завдання ${r2Run} з ${R2_TOTAL}): Перенеси файл між вікнами! 🚀`;
+
+            const hintEl = document.getElementById('hintStar');
+            hintEl.style.color = '#6a1b9a';
+            hintEl.innerText = `Відкривай рівно ${ROUTE_DEPTH} папок за маршрутами в обох вікнах та перетягни потрібний файл!`;
+
+            const leftStages = getOrderedStages();
+            const rightStages = getOrderedStages();
+            const sourceFolderTargets = leftStages.map(st => ({ ...pickRandom(st.items) }));
+            const destFolderTargets = rightStages.map(st => ({ ...pickRandom(st.items) }));
+
+            const shuffledBases = shuffleArray(baseFileNames);
+            const ext = Math.random() < 0.5 ? ".docx" : ".png";
+            const stamp = Date.now();
+            const targetFile = { id: `target_${r2Run}_${stamp}`, name: shuffledBases[0] + ext, ext, type: "file" };
+
+            const sourcePathKey = 'left:' + sourceFolderTargets.map(f => f.name).join('/');
+            const destPathKey = 'right:' + destFolderTargets.map(f => f.name).join('/');
+
+            const allFiles = [targetFile];
+            const fileLocations = { [targetFile.id]: sourcePathKey };
+            for (let i = 1; i <= 5; i++) {
+                const dExt = Math.random() < 0.5 ? ".docx" : ".png";
+                const f = { id: `distract_${i}_${stamp}`, name: shuffledBases[i] + dExt, ext: dExt, type: "file" };
+                allFiles.push(f);
+                fileLocations[f.id] = (i <= 2) ? sourcePathKey : destPathKey;
+            }
+
+            starState = {
+                leftStages, rightStages, sourceFolderTargets, destFolderTargets,
+                targetFile, allFiles, fileLocations, sourcePathKey, destPathKey,
+                leftPath: [], rightPath: [], cachedSubsets: {}, movedFolders: []
+            };
+
+            renderStarRouteBars();
+            renderExplorerWindow('left');
+            renderExplorerWindow('right');
+        }
+
+        function restoreStarFolders() {
+            if (!starState) return;
+            starState.movedFolders = [];
+            starState.allFiles.forEach((file, index) => {
+                starState.fileLocations[file.id] = (index <= 2) ? starState.sourcePathKey : starState.destPathKey;
+            });
+            starState.leftPath = [];
+            starState.rightPath = [];
+            const hintEl = document.getElementById('hintStar');
+            hintEl.style.color = '#2e7d32';
+            hintEl.innerText = 'Папки та файли повернено на початкові місця! Продовжуй завдання 😊';
+            renderExplorerWindow('left');
+            renderExplorerWindow('right');
+        }
+
+        function renderRouteChain(container, chain, lastClass) {
+            container.innerHTML = '';
+            chain.forEach((item, idx) => {
+                const step = document.createElement('div');
+                step.className = 'path-step';
+                if (idx === chain.length - 1) step.classList.add(lastClass);
+                step.innerHTML = `<span class="path-step-icon">${getItemIconHTML(item, true)}</span> <span>${item.name}</span>`;
+                container.appendChild(step);
+                if (idx < chain.length - 1) {
+                    const arrow = document.createElement('span');
+                    arrow.className = 'path-arrow';
+                    arrow.innerText = '➔';
+                    container.appendChild(arrow);
+                }
+            });
+        }
+
+        function renderStarRouteBars() {
+            renderRouteChain(document.getElementById('starSourceRouteSteps'),
+                [...starState.sourceFolderTargets, starState.targetFile], 'current');
+            renderRouteChain(document.getElementById('starDestRouteSteps'),
+                starState.destFolderTargets, 'done');
+        }
+
+        function getWindowPathKey(side) {
+            const pathArr = side === 'left' ? starState.leftPath : starState.rightPath;
+            return side + ':' + pathArr.join('/');
+        }
+
+        function getFolderItemsForWindow(side) {
+            const pathArr = side === 'left' ? starState.leftPath : starState.rightPath;
+            const depth = pathArr.length;
+            const currentKey = getWindowPathKey(side);
+
+            let baseFolders = [];
+            if (depth < ROUTE_DEPTH) {
+                const stages = side === 'left' ? starState.leftStages : starState.rightStages;
+                const targets = side === 'left' ? starState.sourceFolderTargets : starState.destFolderTargets;
+
+                if (!starState.cachedSubsets[currentKey]) {
+                    const requiredTarget = targets[depth];
+                    const others = shuffleArray(stages[depth].items.filter(i => i.name !== requiredTarget.name)).slice(0, 2);
+                    starState.cachedSubsets[currentKey] = shuffleArray([{ ...requiredTarget }, ...others.map(o => ({ ...o }))]);
+                }
+                baseFolders = [...starState.cachedSubsets[currentKey]];
+
+                const requiredTarget = targets[depth];
+                if (!baseFolders.some(f => f.name === requiredTarget.name)) baseFolders[0] = { ...requiredTarget };
+            }
+
+            starState.movedFolders.filter(mf => mf.parentKey === currentKey).forEach(extra => {
+                if (!baseFolders.some(f => f.name === extra.item.name)) baseFolders.push({ ...extra.item });
+            });
+            return baseFolders;
+        }
+
+        function renderExplorerWindow(side) {
+            const pathArr = side === 'left' ? starState.leftPath : starState.rightPath;
+            const breadcrumbEl = document.getElementById(side === 'left' ? 'leftBreadcrumb' : 'rightBreadcrumb');
+            const backBtn = document.getElementById(side === 'left' ? 'leftBackBtn' : 'rightBackBtn');
+            const gridEl = document.getElementById(side === 'left' ? 'leftGrid' : 'rightGrid');
+
+            if (pathArr.length === 0) {
+                breadcrumbEl.innerText = '🏠 Корінь';
+                backBtn.disabled = true;
+            } else {
+                breadcrumbEl.innerText = '🏠 Корінь ➔ ' + pathArr.join(' ➔ ');
+                backBtn.disabled = false;
+            }
+
+            gridEl.innerHTML = '';
+            const currentKey = getWindowPathKey(side);
+
+            getFolderItemsForWindow(side).forEach(folderItem => {
+                const card = document.createElement('div');
+                card.className = 'folder-item pop-anim';
+                card.setAttribute('draggable', 'true');
+                card.innerHTML = `<div class="folder-icon">${getItemIconHTML(folderItem, false)}</div><div class="folder-name">${folderItem.name}</div>`;
+
+                card.onclick = function (e) {
+                    e.stopPropagation();
+                    gridEl.querySelectorAll('.folder-item').forEach(el => el.classList.remove('selected'));
+                    card.classList.add('selected');
+                };
+                card.ondblclick = function (e) {
+                    e.stopPropagation();
+                    const arr = side === 'left' ? starState.leftPath : starState.rightPath;
+                    if (arr.length < ROUTE_DEPTH) arr.push(folderItem.name);
+                    renderExplorerWindow(side);
+                };
+                card.ondragstart = function (ev) {
+                    ev.stopPropagation();
+                    ev.dataTransfer.setData('text/plain', JSON.stringify({
+                        kind: 'folder', fromSide: side, fromKey: currentKey, folderItem
+                    }));
+                };
+                card.ondragover = function (ev) { ev.preventDefault(); ev.stopPropagation(); card.classList.add('drop-target'); };
+                card.ondragleave = function (ev) { ev.stopPropagation(); card.classList.remove('drop-target'); };
+                card.ondrop = function (ev) {
+                    ev.preventDefault(); ev.stopPropagation();
+                    card.classList.remove('drop-target');
+                    const subPath = pathArr.concat([folderItem.name]);
+                    if (subPath.length <= ROUTE_DEPTH) {
+                        processStarDropPayload(ev.dataTransfer.getData('text/plain'), side + ':' + subPath.join('/'), `у папку «${folderItem.name}»`);
+                    }
+                };
+                gridEl.appendChild(card);
+            });
+
+            if (side === 'left' && pathArr.length === ROUTE_DEPTH && currentKey === starState.sourcePathKey) {
+                const loc = starState.fileLocations[starState.targetFile.id];
+                if (loc !== starState.destPathKey && loc !== starState.sourcePathKey) {
+                    starState.fileLocations[starState.targetFile.id] = starState.sourcePathKey;
+                }
+            }
+
+            starState.allFiles.filter(f => starState.fileLocations[f.id] === currentKey).forEach(fileItem => {
+                const card = document.createElement('div');
+                card.className = 'folder-item pop-anim';
+                card.setAttribute('draggable', 'true');
+                card.innerHTML = `<div class="folder-icon">${getItemIconHTML(fileItem, false)}</div><div class="folder-name">${fileItem.name}</div>`;
+                card.onclick = function (e) {
+                    e.stopPropagation();
+                    gridEl.querySelectorAll('.folder-item').forEach(el => el.classList.remove('selected'));
+                    card.classList.add('selected');
+                };
+                card.ondragstart = function (ev) {
+                    ev.stopPropagation();
+                    ev.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'file', fileId: fileItem.id }));
+                };
+                gridEl.appendChild(card);
+            });
+        }
+
+        function stepBackWindow(side) {
+            const arr = side === 'left' ? starState.leftPath : starState.rightPath;
+            if (arr.length > 0) arr.pop();
+            renderExplorerWindow(side);
+        }
+
+        function allowWindowDrop(ev, side) {
+            ev.preventDefault();
+            document.getElementById(side === 'left' ? 'leftExplorer' : 'rightExplorer').classList.add('drag-over');
+        }
+        function leaveWindowDrop(side) {
+            document.getElementById(side === 'left' ? 'leftExplorer' : 'rightExplorer').classList.remove('drag-over');
+        }
+        function handleWindowDrop(ev, side) {
+            ev.preventDefault();
+            leaveWindowDrop(side);
+            processStarDropPayload(ev.dataTransfer.getData('text/plain'), getWindowPathKey(side), side === 'left' ? 'у Вікно 1' : 'у Вікно 2');
+        }
+
+        function processStarDropPayload(rawPayload, targetKey, placeLabel) {
+            if (!rawPayload || !starState) return;
+            let data = null;
+            try { data = JSON.parse(rawPayload); } catch (err) { return; }
+            const hintEl = document.getElementById('hintStar');
+
+            if (data.kind === 'file') {
+                const fileObj = starState.allFiles.find(f => f.id === data.fileId);
+                if (!fileObj) return;
+                starState.fileLocations[fileObj.id] = targetKey;
+                renderExplorerWindow('left');
+                renderExplorerWindow('right');
+                hintEl.style.color = '#0277bd';
+                hintEl.innerText = `Файл «${fileObj.name}» переміщено ${placeLabel}! Натисни «Перевірити завдання ✔».`;
+            } else if (data.kind === 'folder' && data.folderItem) {
+                if (data.fromKey === targetKey) return;
+                starState.movedFolders = starState.movedFolders.filter(
+                    mf => !(mf.parentKey === data.fromKey && mf.item.name === data.folderItem.name));
+                starState.movedFolders.push({ parentKey: targetKey, item: data.folderItem });
+                renderExplorerWindow('left');
+                renderExplorerWindow('right');
+                hintEl.style.color = '#0277bd';
+                hintEl.innerText = `Папку «${data.folderItem.name}» переміщено ${placeLabel}!`;
+            }
+        }
+
+        function checkStarTask() {
+            if (!starState) return;
+            if (starState.fileLocations[starState.targetFile.id] === starState.destPathKey) {
+                showStarSuccessModal();
+            } else {
+                const hintEl = document.getElementById('hintStar');
+                hintEl.style.color = '#d32f2f';
+                hintEl.innerText = `Потрібний файл «${starState.targetFile.name}» ще не у кінцевій папці Вікна 2! Відкрий правильні ${ROUTE_DEPTH} папок та перетягни його 😉`;
+            }
+        }
+
+        function showStarSuccessModal() {
+            if (r2Run < R2_TOTAL) {
+                showModal(
+                    `Супер! Завдання ${r2Run} з ${R2_TOTAL} виконано! 🎉`,
+                    'Файл перенесено ідеально! Зачекай 5 секунд перед наступним завданням.',
+                    `Наступне завдання (${r2Run + 1} з ${R2_TOTAL}) ➔`,
+                    () => { r2Run++; initStarSubround(); }
+                );
+            } else {
+                showModal(
+                    'Відмінно! Раунд 2 пройдено! 🌟',
+                    'Ти чудово впоралась з перенесенням файлів! Тепер час для сортування.',
+                    'Перейти до сортування ➔',
+                    startRound3
+                );
+            }
+        }
+
+        /* ================= РАУНД 3: СОРТУВАННЯ ФАЙЛІВ ================= */
+        let r3Run = 1;
+        let lvl2Files = [];
+        let lvl2Locs = {};
+
+        function startRound3() {
+            switchRound(3);
+            r3Run = 1;
+            initSorting();
+        }
+
+        function initSorting() {
+            document.getElementById('progressText').innerText = `Сортування: ${r3Run} / ${R3_TOTAL}`;
+            document.getElementById('r3Title').innerText = `Раунд 3 (Завдання ${r3Run} з ${R3_TOTAL}): Відсортуй файли по папках! 🗂️`;
+            const hint = document.getElementById('hintLvl2');
+            hint.style.color = '#6a1b9a';
+            hint.innerText = 'Файли перемішалися! У лівому вікні мають бути лише DOCS, у правому — лише PNG.';
+
+            lvl2Files = [];
+            lvl2Locs = {};
+            let extensions = [];
+            for (let i = 0; i < 10; i++) extensions.push('.docx');
+            for (let i = 0; i < 10; i++) extensions.push('.png');
+            extensions = shuffleArray(extensions);
+            const names = shuffleArray(baseFileNames);
+
+            extensions.forEach((ext, index) => {
+                const f = { id: 'lvl2_file_' + index, name: names[index % names.length] + '_' + (index + 1) + ext, ext, type: 'file' };
+                lvl2Files.push(f);
+                lvl2Locs[f.id] = Math.random() < 0.5 ? 'left' : 'right';
+            });
+            renderLevel2Windows();
+        }
+
+        function renderLevel2Windows() {
+            const leftGrid = document.getElementById('leftGridLvl2');
+            const rightGrid = document.getElementById('rightGridLvl2');
+            leftGrid.innerHTML = '';
+            rightGrid.innerHTML = '';
+
+            lvl2Files.forEach(f => {
+                const card = document.createElement('div');
+                card.className = 'folder-item pop-anim';
+                card.setAttribute('draggable', 'true');
+                card.innerHTML = `<div class="folder-icon">${getItemIconHTML(f, false)}</div><div class="folder-name">${f.name}</div>`;
+                card.onclick = function (e) {
+                    e.stopPropagation();
+                    document.querySelectorAll('#round3 .folder-item').forEach(el => el.classList.remove('selected'));
+                    card.classList.add('selected');
+                };
+                card.ondragstart = function (ev) {
+                    ev.stopPropagation();
+                    ev.dataTransfer.setData('text/plain', JSON.stringify({ kind: 'lvl2', fileId: f.id }));
+                };
+                (lvl2Locs[f.id] === 'left' ? leftGrid : rightGrid).appendChild(card);
+            });
+        }
+
+        function allowDropLvl2(ev, side) {
+            ev.preventDefault();
+            document.getElementById(side + 'ExplorerLvl2').classList.add('drag-over');
+        }
+        function leaveDropLvl2(side) {
+            document.getElementById(side + 'ExplorerLvl2').classList.remove('drag-over');
+        }
+        function handleDropLvl2(ev, side) {
+            ev.preventDefault();
+            leaveDropLvl2(side);
+            try {
+                const data = JSON.parse(ev.dataTransfer.getData('text/plain'));
+                if (data.kind === 'lvl2') {
+                    lvl2Locs[data.fileId] = side;
+                    renderLevel2Windows();
+                    const hint = document.getElementById('hintLvl2');
+                    hint.style.color = '#0277bd';
+                    hint.innerText = 'Файл переміщено! Продовжуй сортувати.';
+                }
+            } catch (e) {}
+        }
+
+        function isSortingCorrect() {
+            return lvl2Files.every(f => lvl2Locs[f.id] === (f.ext === '.docx' ? 'left' : 'right'));
+        }
+
+        function checkLvl2Task() {
+            if (isSortingCorrect()) {
+                showSortSuccess();
+            } else {
+                const hint = document.getElementById('hintLvl2');
+                hint.style.color = '#d32f2f';
+                hint.innerText = 'Уважніше! Перевір, чи всі документи (.docx) у лівому вікні (DOCS), а всі картинки (.png) — у правому (PNG)!';
+            }
+        }
+
+        function showSortSuccess() {
+            if (r3Run < R3_TOTAL) {
+                showModal(
+                    `Чудово! Завдання ${r3Run} з ${R3_TOTAL} виконано! 🎉`,
+                    'Усе відсортовано правильно! Зачекай 5 секунд перед наступним завданням.',
+                    `Наступне завдання (${r3Run + 1} з ${R3_TOTAL}) ➔`,
+                    () => { r3Run++; initSorting(); }
+                );
+            } else {
+                document.getElementById('badge3').classList.replace('active', 'done');
+                currentRound = 0;
+                showModal(
+                    'Неймовірно! Усі раунди пройдено! 🏆🌟',
+                    'Ти чудово володієш мишкою та розумієш формати файлів! Скажи вчителю! 🙋‍♀️🙋‍♂️',
+                    'Ура! 🎉',
+                    null,
+                    false
+                );
+            }
+        }
+
+        /* ================= SHIFT + R: зарахувати поточне завдання ================= */
+        document.addEventListener('keydown', function (e) {
+            if (!(e.shiftKey && e.code === 'KeyR') || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+            e.preventDefault();
+            if (isModalOpen() || currentRound === 0) return;
+
+            if (currentRound === 1) {
+                currentStepIndex = currentRoute.length;
+                renderPathBar();
+                handleRouteComplete();
+            } else if (currentRound === 2 && starState) {
+                starState.fileLocations[starState.targetFile.id] = starState.destPathKey;
+                renderExplorerWindow('left');
+                renderExplorerWindow('right');
+                showStarSuccessModal();
+            } else if (currentRound === 3) {
+                lvl2Files.forEach(f => { lvl2Locs[f.id] = (f.ext === '.docx') ? 'left' : 'right'; });
+                renderLevel2Windows();
+                showSortSuccess();
+            }
+        });
+
+        window.onload = initRound1;
+    </script>
+</body>
+</html>
